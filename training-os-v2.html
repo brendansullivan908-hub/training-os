@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Training OS">
+<meta name="theme-color" content="#0c0c0c">
+<title>Brendan's Training OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;600;700&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #D4AF37;
+    --rust: #C0392B;
+    --amber: #B8860B;
+    --saddle: #8B4513;
+    --bg: #0c0c0c;
+    --surface: rgba(255,255,255,0.03);
+    --border: #2a2a2a;
+    --text: #e8e0d0;
+    --muted: #888;
+    --dim: #555;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--text); font-family: 'Barlow', sans-serif; overscroll-behavior: none; }
+  body { min-height: 100vh; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 20px); }
+
+  /* grain */
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.5;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+  }
+
+  #app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; }
+
+  /* HEADER */
+  .header {
+    padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-row { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; }
+  .logo-icon { color: var(--gold); font-size: 17px; }
+  .logo-text { font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 0.22em; color: var(--gold); font-weight: 700; }
+  .date-str { font-size: 10px; color: var(--dim); letter-spacing: 0.14em; font-family: 'Oswald', sans-serif; }
+
+  /* DAY STRIP */
+  .day-strip { display: flex; gap: 6px; padding: 14px 14px 0; overflow-x: auto; scrollbar-width: none; }
+  .day-strip::-webkit-scrollbar { display: none; }
+  .day-btn {
+    flex-shrink: 0; border: 1px solid var(--border); border-radius: 5px;
+    padding: 7px 11px; font-size: 10px; letter-spacing: 0.1em;
+    cursor: pointer; transition: all 0.15s; background: transparent; color: var(--muted);
+    font-family: 'Oswald', sans-serif; font-weight: 400;
+  }
+  .day-btn.active { color: #000; font-weight: 700; }
+
+  /* DAY LABEL */
+  .day-label {
+    font-family: 'Oswald', sans-serif; font-size: 26px; letter-spacing: 0.12em; font-weight: 700;
+    padding: 16px 20px 4px; display: flex; align-items: center; gap: 12px;
+  }
+  .today-badge {
+    font-size: 9px; background: var(--gold); color: #000;
+    padding: 3px 8px; border-radius: 3px; letter-spacing: 0.14em; font-weight: 800;
+    font-family: 'Oswald', sans-serif;
+  }
+
+  /* PROGRESS */
+  .progress-wrap { padding: 8px 20px 14px; }
+  .progress-track { height: 2px; background: #1e1e1e; border-radius: 2px; margin-bottom: 6px; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width 0.35s ease; }
+  .progress-label { font-size: 10px; color: var(--dim); letter-spacing: 0.1em; font-family: 'Oswald', sans-serif; }
+
+  /* TIMER */
+  .timer-box {
+    margin: 0 14px 16px; border: 1px solid var(--gold); border-radius: 10px;
+    padding: 16px; text-align: center; background: rgba(0,0,0,0.6);
+    transition: border-color 0.3s;
+  }
+  .timer-box.red { border-color: var(--rust); }
+  .timer-label { font-size: 9px; letter-spacing: 0.2em; color: var(--muted); margin-bottom: 4px; font-family: 'Oswald', sans-serif; }
+  .timer-count { font-family: 'Oswald', sans-serif; font-size: 50px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; color: var(--gold); transition: color 0.3s; font-variant-numeric: tabular-nums; }
+  .timer-count.red { color: var(--rust); }
+  .timer-btns { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+  .timer-btn {
+    border: 1px solid; border-radius: 4px; padding: 7px 20px;
+    font-size: 10px; letter-spacing: 0.16em; background: transparent; cursor: pointer;
+    font-family: 'Oswald', sans-serif;
+  }
+  .timer-btn.gold { border-color: var(--gold); color: var(--gold); }
+  .timer-btn.dim { border-color: var(--dim); color: var(--dim); }
+
+  /* CARDS */
+  .card-list { padding: 0 14px; display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    border: 1px solid var(--border); border-radius: 10px; padding: 15px;
+    background: var(--surface); transition: all 0.2s;
+  }
+  .card.done { background: rgba(180,150,50,0.07); border-color: var(--gold); }
+  .card.bonus { border-width: 2px; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .ex-name { font-family: 'Oswald', sans-serif; font-size: 15px; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 3px; }
+  .bonus-star { margin-right: 5px; }
+  .ex-meta { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+  .ex-note { color: var(--amber); }
+  .checkmark { color: var(--gold); font-size: 20px; font-weight: 700; flex-shrink: 0; margin-left: 8px; }
+  .dots-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dot {
+    width: 40px; height: 40px; border-radius: 7px; border: 1px solid var(--dim);
+    font-size: 12px; cursor: pointer; background: transparent; color: var(--text);
+    font-family: 'Oswald', sans-serif; display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; user-select: none;
+  }
+  .dot.checked { background: var(--gold); border-color: var(--gold); color: #000; font-weight: 700; }
+  .dot:active { transform: scale(0.92); }
+
+  /* RECOVERY */
+  .recovery-box { margin: 16px 14px; padding: 26px 22px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  .recovery-icon { font-size: 34px; margin-bottom: 12px; }
+  .recovery-title { font-family: 'Oswald', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.12em; margin-bottom: 16px; }
+  .recovery-line { font-size: 13px; color: #aaa; margin-bottom: 10px; letter-spacing: 0.03em; display: flex; gap: 8px; }
+  .recovery-dash { flex-shrink: 0; }
+
+  /* MANUAL TIMER BTN */
+  .manual-timer-btn {
+    display: block; margin: 18px auto 0; border: 1px solid; border-radius: 5px;
+    padding: 11px 26px; font-size: 10px; letter-spacing: 0.18em;
+    background: transparent; cursor: pointer; font-family: 'Oswald', sans-serif;
+  }
+
+  /* COMPLETE BANNER */
+  .complete-banner {
+    margin: 22px 14px 0; padding: 16px; border-radius: 10px;
+    background: linear-gradient(135deg, #8B4513, #B8860B);
+    color: #000; font-weight: 800; font-size: 13px; letter-spacing: 0.1em;
+    text-align: center; font-family: 'Oswald', sans-serif;
+  }
+
+  /* TAB NAV */
+  .tab-nav { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 0; }
+  .tab-btn {
+    flex: 1; padding: 13px 8px; font-family: 'Oswald', sans-serif; font-size: 11px;
+    letter-spacing: 0.14em; background: transparent; border: none; color: var(--dim);
+    cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s;
+  }
+  .tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  /* APT ROUTINE */
+  .apt-wrap { padding: 0 14px 20px; }
+  .apt-intro { margin: 16px 0 14px; padding: 14px 16px; border: 1px solid #2a2a2a; border-radius: 8px; background: rgba(212,175,55,0.04); }
+  .apt-intro-title { font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 0.14em; color: var(--gold); margin-bottom: 6px; }
+  .apt-intro-text { font-size: 11px; color: var(--muted); line-height: 1.6; }
+  .apt-total { font-size: 10px; color: var(--dim); letter-spacing: 0.1em; font-family: 'Oswald', sans-serif; margin-bottom: 14px; }
+
+  .apt-card {
+    border: 1px solid var(--border); border-radius: 10px; padding: 15px;
+    background: var(--surface); margin-bottom: 10px; transition: all 0.2s;
+  }
+  .apt-card.active-step { border-color: var(--gold); background: rgba(212,175,55,0.06); }
+  .apt-card.done-step { border-color: #2a6b2a; background: rgba(50,120,50,0.07); }
+  .apt-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .apt-num { font-family: 'Oswald', sans-serif; font-size: 10px; color: var(--dim); letter-spacing: 0.12em; margin-bottom: 3px; }
+  .apt-name { font-family: 'Oswald', sans-serif; font-size: 15px; font-weight: 600; letter-spacing: 0.05em; }
+  .apt-duration { font-family: 'Oswald', sans-serif; font-size: 12px; color: var(--gold); font-weight: 600; flex-shrink: 0; margin-left: 10px; }
+  .apt-duration.done-step { color: #4caf50; }
+  .apt-desc { font-size: 11px; color: var(--muted); line-height: 1.55; margin-bottom: 10px; }
+  .apt-cue { font-size: 10px; color: var(--amber); letter-spacing: 0.04em; margin-bottom: 10px; }
+
+  .apt-step-timer {
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+    text-align: center; background: rgba(0,0,0,0.4); margin-top: 4px;
+  }
+  .apt-step-timer.running { border-color: var(--gold); }
+  .apt-step-timer.done { border-color: #4caf50; }
+  .apt-step-count { font-family: 'Oswald', sans-serif; font-size: 36px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1; }
+  .apt-step-count.done { color: #4caf50; }
+  .apt-step-btns { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+  .apt-step-btn {
+    border: 1px solid; border-radius: 4px; padding: 7px 18px;
+    font-size: 10px; letter-spacing: 0.14em; background: transparent; cursor: pointer;
+    font-family: 'Oswald', sans-serif;
+  }
+  .apt-complete-banner {
+    margin: 16px 0 0; padding: 16px; border-radius: 10px;
+    background: linear-gradient(135deg, #1a4a1a, #2d6b2d);
+    color: #7dce7d; font-weight: 800; font-size: 13px; letter-spacing: 0.1em;
+    text-align: center; font-family: 'Oswald', sans-serif;
+  }
+
+  /* INSTALL HINT */
+  .install-hint {
+    margin: 28px 14px 10px; padding: 14px 16px; border: 1px solid #2a2a2a;
+    border-radius: 8px; background: rgba(212,175,55,0.05);
+  }
+  .install-hint p { font-size: 11px; color: var(--muted); line-height: 1.6; letter-spacing: 0.03em; }
+  .install-hint strong { color: var(--gold); }
+  .install-close {
+    float: right; background: none; border: none; color: var(--dim);
+    font-size: 16px; cursor: pointer; margin-top: -2px;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+const SCHEDULE = {
+  Monday:    { type:"Push",   label:"PUSH DAY",    color:"#C0392B" },
+  Tuesday:   { type:"Pull",   label:"PULL DAY",    color:"#B8860B" },
+  Wednesday: { type:"Sculpt", label:"SCULPT DAY",  color:"#8B4513" },
+  Thursday:  { type:"Lower",  label:"LOWER BODY",  color:"#C0392B" },
+  Friday:    { type:"Cardio", label:"CARDIO DAY",  color:"#B8860B" },
+  Saturday:  { type:"Flex",   label:"FLEX DAY",    color:"#8B4513" },
+  Sunday:    { type:"Rest",   label:"REST DAY",    color:"#555555" },
+};
+
+const WORKOUTS = {
+  Push: [
+    { name:"Incline DB Press",        sets:4, reps:"8–10",   note:"Elbow-safe angle" },
+    { name:"Cable Chest Fly",         sets:3, reps:"12–15",  note:"" },
+    { name:"Overhead Press (Smith)",  sets:4, reps:"8–10",   note:"Neutral grip" },
+    { name:"Lateral Raise",           sets:3, reps:"15–20",  note:"Light, controlled" },
+    { name:"Tricep Pushdown",         sets:3, reps:"12–15",  note:"Rope attachment" },
+  ],
+  Pull: [
+    { name:"Lat Pulldown",            sets:4, reps:"8–10",   note:"" },
+    { name:"Seated Cable Row",        sets:3, reps:"10–12",  note:"" },
+    { name:"Face Pull",               sets:3, reps:"15–20",  note:"Elbow rehab friendly" },
+    { name:"Hammer Curl",             sets:3, reps:"12–15",  note:"Neutral grip" },
+    { name:"DB Pullover",             sets:3, reps:"12",     note:"★ BONUS" },
+  ],
+  Sculpt: [
+    { name:"Cable Lateral Raise",     sets:4, reps:"15",     note:"" },
+    { name:"Pec Deck Fly",            sets:3, reps:"15",     note:"" },
+    { name:"DB Curl (Supinated)",     sets:3, reps:"12–15",  note:"Slow eccentric" },
+    { name:"Tricep Overhead Ext.",    sets:3, reps:"12",     note:"DB, elbow-safe" },
+    { name:"Rear Delt Fly",           sets:3, reps:"15–20",  note:"" },
+  ],
+  Lower: [
+    { name:"Leg Press",               sets:4, reps:"10–12",  note:"" },
+    { name:"Romanian Deadlift",       sets:3, reps:"10",     note:"Hip hinge focus" },
+    { name:"Leg Curl",                sets:3, reps:"12–15",  note:"" },
+    { name:"Leg Extension",           sets:3, reps:"15",     note:"" },
+    { name:"Glute Kickback",          sets:3, reps:"15/side",note:"★ BONUS Finisher" },
+    { name:"Calf Raise",              sets:4, reps:"20",     note:"" },
+  ],
+  Flex: [
+    { name:"Any Push Movement",       sets:3, reps:"10–15",  note:"Your choice" },
+    { name:"Any Pull Movement",       sets:3, reps:"10–15",  note:"Your choice" },
+    { name:"Any Lower Movement",      sets:3, reps:"10–15",  note:"Your choice" },
+    { name:"Weak Point Work",         sets:3, reps:"12–15",  note:"Focus on gaps" },
+  ],
+};
+
+const RECOVERY = {
+  Cardio: {
+    icon:"🏃", title:"CARDIO DAY",
+    lines:["30–45 min steady-state or HIIT","Zone 2: keep HR 120–140 bpm","Bike, treadmill, or elliptical","Stretch calves & hip flexors after"],
+  },
+  Rest: {
+    icon:"🌙", title:"REST & RECOVERY",
+    lines:["No lifting — let the gains settle","10 min elbow stretching protocol","Foam roll quads, lats, thoracic","Prioritize 7–9 hrs sleep tonight","Hit your protein target even today"],
+  },
+};
+
+// ── APT Routine ──
+const APT_ROUTINE = [
+  {
+    name: "Hip Flexor Stretch (Kneeling)",
+    duration: 60, perSide: true,
+    desc: "Kneel on one knee, front foot flat. Shift hips forward until you feel a stretch in the front of the rear hip. Keep torso upright, don't arch lower back.",
+    cue: "Tuck your pelvis under — posterior pelvic tilt while you stretch",
+  },
+  {
+    name: "Couch Stretch",
+    duration: 60, perSide: true,
+    desc: "Place rear shin up against a wall or couch, front foot flat on floor. Squeeze glute of rear leg and tilt pelvis posteriorly. Hold tall.",
+    cue: "Squeeze the rear glute hard — this is the key",
+  },
+  {
+    name: "Dead Bug",
+    duration: 60, perSide: false,
+    desc: "Lie on back, arms straight up, knees at 90°. Press lower back flat into floor. Slowly lower opposite arm and leg, return, switch. Keep core braced throughout.",
+    cue: "Lower back must stay glued to floor — no gap at all",
+  },
+  {
+    name: "Glute Bridge Hold",
+    duration: 45, perSide: false,
+    desc: "Lie on back, feet flat, knees bent. Drive hips up, squeeze glutes at the top, hold. Don't hyperextend — stop when body is a straight line from knee to shoulder.",
+    cue: "Squeeze glutes maximally at the top — think 'crush a walnut'",
+  },
+  {
+    name: "Cat-Cow (Slow)",
+    duration: 45, perSide: false,
+    desc: "On hands and knees. Exhale — round spine up (cat). Inhale — drop belly, lift chest and tailbone (cow). Move slowly and deliberately through full range.",
+    cue: "Pause 2 seconds at each end of the range",
+  },
+  {
+    name: "90/90 Hip Stretch",
+    duration: 60, perSide: true,
+    desc: "Sit with front leg at 90° and rear leg at 90° to the side. Hinge forward over front shin, keeping spine long. Targets external rotators and hip capsule.",
+    cue: "Sit tall first, then hinge — don't collapse the spine",
+  },
+  {
+    name: "McGill Curl-Up",
+    duration: 40, perSide: false,
+    desc: "Lie on back, one knee bent, one leg straight. Hands under lower back to preserve its natural curve. Lift only head and shoulders — stop there. Hold 8–10 sec, repeat 5x.",
+    cue: "This is NOT a crunch — you're barely moving. Brace first.",
+  },
+];
+
+// total seconds
+const APT_TOTAL_SECS = APT_ROUTINE.reduce((a,s) => a + s.duration * (s.perSide ? 2 : 1), 0);
+
+// ── State ──
+const todayName = DAYS[new Date().getDay()];
+let activeDay = todayName;
+let activeTab = 'workout'; // 'workout' | 'apt'
+let checked = [];
+
+// APT state
+let aptStep = 0;       // current step index (0-based, counts sides separately)
+let aptRunning = false;
+let aptVal = null;
+let aptInterval = null;
+let aptDone = false;
+let timerVal = null;
+let timerInterval = null;
+let showInstall = !localStorage.getItem('installDismissed');
+
+function initChecked(day) {
+  const ex = WORKOUTS[SCHEDULE[day].type] || [];
+  // Persist per day
+  const stored = localStorage.getItem('checked_' + day);
+  if (stored) {
+    try { const p = JSON.parse(stored); if (p.length === ex.length) return p; } catch(e){}
+  }
+  return ex.map(e => Array(e.sets).fill(false));
+}
+
+function saveChecked() {
+  localStorage.setItem('checked_' + activeDay, JSON.stringify(checked));
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timerVal = 90;
+  timerInterval = setInterval(() => {
+    timerVal--;
+    if (timerVal <= 0) { clearInterval(timerInterval); timerVal = 0; }
+    renderTimer();
+  }, 1000);
+  renderTimer();
+}
+
+function resetTimer() { clearInterval(timerInterval); timerVal = null; renderTimer(); }
+
+// ── Render helpers ──
+function fmt(v) { return String(v).padStart(2,'0'); }
+
+function renderTimer() {
+  const box = document.getElementById('timer-box');
+  if (!box) return;
+  if (timerVal === null) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const isRed = timerVal <= 10;
+  box.className = 'timer-box' + (isRed ? ' red' : '');
+  const m = Math.floor(timerVal/60), s = timerVal%60;
+  const countEl = box.querySelector('.timer-count');
+  countEl.textContent = fmt(m)+':'+fmt(s);
+  countEl.className = 'timer-count' + (isRed ? ' red' : '');
+}
+
+function renderProgress(exercises) {
+  const total = exercises.reduce((a,e)=>a+e.sets,0);
+  const done = checked.flat().filter(Boolean).length;
+  const pct = total>0 ? Math.round(done/total*100) : 0;
+  document.getElementById('progress-fill').style.width = pct+'%';
+  document.getElementById('progress-fill').style.background = SCHEDULE[activeDay].color;
+  document.getElementById('progress-label').textContent = done+'/'+total+' sets — '+pct+'%';
+  const banner = document.getElementById('complete-banner');
+  if (banner) banner.style.display = pct===100 ? 'block' : 'none';
+  return pct;
+}
+
+function toggleSet(exIdx, setIdx) {
+  const wasChecked = checked[exIdx][setIdx];
+  checked[exIdx][setIdx] = !wasChecked;
+  saveChecked();
+  if (!wasChecked) startTimer();
+  // update dot
+  const dot = document.querySelector(`.dot[data-ex="${exIdx}"][data-set="${setIdx}"]`);
+  if (dot) {
+    dot.className = 'dot' + (checked[exIdx][setIdx] ? ' checked' : '');
+    dot.textContent = checked[exIdx][setIdx] ? '✓' : setIdx+1;
+  }
+  // update card done state
+  const card = document.querySelector(`.card[data-ex="${exIdx}"]`);
+  const exDone = checked[exIdx].every(Boolean);
+  if (card) {
+    card.className = 'card' + (exDone?' done':'') + (card.dataset.bonus==='1'?' bonus':'');
+    const ck = card.querySelector('.checkmark');
+    if (ck) ck.style.display = exDone ? 'block' : 'none';
+  }
+  const exercises = WORKOUTS[SCHEDULE[activeDay].type] || [];
+  renderProgress(exercises);
+}
+
+function switchDay(day) {
+  activeDay = day;
+  checked = initChecked(day);
+  resetTimer();
+  render();
+}
+
+// ── APT helpers ──
+function aptStepList() {
+  // Expand perSide steps into two entries
+  const list = [];
+  APT_ROUTINE.forEach((s, i) => {
+    if (s.perSide) {
+      list.push({ ...s, side: 'LEFT', origIdx: i });
+      list.push({ ...s, side: 'RIGHT', origIdx: i });
+    } else {
+      list.push({ ...s, side: null, origIdx: i });
+    }
+  });
+  return list;
+}
+
+function aptStartStep(idx) {
+  clearInterval(aptInterval);
+  const steps = aptStepList();
+  if (idx >= steps.length) { aptDone = true; aptRunning = false; aptStep = idx; renderApt(); return; }
+  aptStep = idx;
+  aptVal = steps[idx].duration;
+  aptRunning = true;
+  renderAptStep();
+  aptInterval = setInterval(() => {
+    aptVal--;
+    if (aptVal <= 0) {
+      clearInterval(aptInterval);
+      aptRunning = false;
+      aptVal = 0;
+      renderAptStep();
+    } else {
+      renderAptStep();
+    }
+  }, 1000);
+}
+
+function aptPause() {
+  clearInterval(aptInterval);
+  aptRunning = false;
+  renderAptStep();
+}
+
+function aptResume() {
+  if (aptVal <= 0) return;
+  aptRunning = true;
+  aptInterval = setInterval(() => {
+    aptVal--;
+    if (aptVal <= 0) { clearInterval(aptInterval); aptRunning = false; aptVal = 0; }
+    renderAptStep();
+  }, 1000);
+}
+
+function aptNext() {
+  clearInterval(aptInterval);
+  aptStartStep(aptStep + 1);
+}
+
+function aptReset() {
+  clearInterval(aptInterval);
+  aptStep = 0; aptRunning = false; aptVal = null; aptDone = false;
+  renderApt();
+}
+
+function renderAptStep() {
+  const steps = aptStepList();
+  if (aptStep >= steps.length) return;
+  const el = document.getElementById('apt-step-timer-' + aptStep);
+  if (!el) return;
+  const finished = aptVal === 0 && !aptRunning;
+  el.className = 'apt-step-timer' + (aptRunning ? ' running' : finished ? ' done' : '');
+  const countEl = el.querySelector('.apt-step-count');
+  if (countEl) {
+    countEl.textContent = finished ? '✓' : fmt(Math.floor(aptVal/60))+':'+fmt(aptVal%60);
+    countEl.className = 'apt-step-count' + (finished ? ' done' : '');
+  }
+  // buttons
+  const btns = el.querySelector('.apt-step-btns');
+  if (btns) {
+    if (finished) {
+      const isLast = aptStep >= steps.length - 1;
+      btns.innerHTML = isLast
+        ? `<button class="apt-step-btn" onclick="aptFinish()" style="border-color:#4caf50;color:#4caf50">COMPLETE ✓</button>`
+        : `<button class="apt-step-btn" onclick="aptNext()" style="border-color:var(--gold);color:var(--gold)">NEXT →</button>`;
+    } else if (aptRunning) {
+      btns.innerHTML = `<button class="apt-step-btn" onclick="aptPause()" style="border-color:var(--amber);color:var(--amber)">PAUSE</button>
+        <button class="apt-step-btn" onclick="aptNext()" style="border-color:var(--dim);color:var(--dim)">SKIP</button>`;
+    } else {
+      btns.innerHTML = aptVal > 0
+        ? `<button class="apt-step-btn" onclick="aptResume()" style="border-color:var(--gold);color:var(--gold)">RESUME</button>
+           <button class="apt-step-btn" onclick="aptNext()" style="border-color:var(--dim);color:var(--dim)">SKIP</button>`
+        : `<button class="apt-step-btn" onclick="aptNext()" style="border-color:var(--gold);color:var(--gold)">NEXT →</button>`;
+    }
+  }
+  // card highlight
+  steps.forEach((_, i) => {
+    const card = document.getElementById('apt-card-' + i);
+    if (!card) return;
+    if (i < aptStep) card.className = 'apt-card done-step';
+    else if (i === aptStep) card.className = 'apt-card active-step';
+    else card.className = 'apt-card';
+  });
+}
+
+function aptFinish() {
+  clearInterval(aptInterval);
+  aptDone = true; aptRunning = false;
+  renderApt();
+}
+
+function renderApt() {
+  const steps = aptStepList();
+  const mins = Math.round(APT_TOTAL_SECS / 60);
+  let html = `
+  <div class="apt-wrap">
+    <div class="apt-intro">
+      <div class="apt-intro-title">ANTERIOR PELVIC TILT CORRECTION</div>
+      <div class="apt-intro-text">Releases tight hip flexors & quads · Activates weak glutes & deep core · ${mins} min daily for best results</div>
+    </div>
+    <div class="apt-total">${steps.length} STEPS · ~${mins} MIN · TAP START ON EACH STEP</div>`;
+
+  if (aptDone) {
+    html += `<div class="apt-complete-banner">✅ ROUTINE COMPLETE — CONSISTENCY IS THE REP</div>
+    <button class="manual-timer-btn" onclick="aptReset()" style="border-color:var(--gold);color:var(--gold);margin-top:16px">START OVER</button>`;
+  } else {
+    steps.forEach((step, i) => {
+      const isDone = i < aptStep;
+      const isActive = i === aptStep;
+      const sideLabel = step.side ? ` — ${step.side} SIDE` : '';
+      html += `
+      <div class="apt-card ${isDone?'done-step':isActive?'active-step':''}" id="apt-card-${i}">
+        <div class="apt-card-top">
+          <div>
+            <div class="apt-num">STEP ${i+1} OF ${steps.length}${sideLabel}</div>
+            <div class="apt-name">${step.name}</div>
+          </div>
+          <div class="apt-duration ${isDone?'done-step':''}">${isDone?'✓':step.duration+'s'}</div>
+        </div>
+        <div class="apt-desc">${step.desc}</div>
+        <div class="apt-cue">💡 ${step.cue}</div>
+        <div class="apt-step-timer" id="apt-step-timer-${i}">
+          <div class="apt-step-count ${isDone?'done':''}">${isDone?'✓': (isActive && aptVal!==null ? fmt(Math.floor(aptVal/60))+':'+fmt(aptVal%60) : fmt(0)+':'+fmt(step.duration))}</div>
+          <div class="apt-step-btns">
+            ${isDone
+              ? `<span style="font-size:11px;color:#4caf50;font-family:'Oswald',sans-serif;letter-spacing:0.1em">DONE</span>`
+              : isActive && aptRunning
+                ? `<button class="apt-step-btn" onclick="aptPause()" style="border-color:var(--amber);color:var(--amber)">PAUSE</button>
+                   <button class="apt-step-btn" onclick="aptNext()" style="border-color:var(--dim);color:var(--dim)">SKIP</button>`
+                : `<button class="apt-step-btn" onclick="aptStartStep(${i})" style="border-color:var(--gold);color:var(--gold)">START</button>`
+            }
+          </div>
+        </div>
+      </div>`;
+    });
+  }
+
+  html += `</div>`;
+  document.getElementById('apt-content').innerHTML = html;
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  document.getElementById('workout-content').style.display = tab==='workout'?'block':'none';
+  document.getElementById('apt-content').style.display = tab==='apt'?'block':'none';
+  if (tab==='apt') renderApt();
+}
+
+function render() {
+  const sched = SCHEDULE[activeDay];
+  const exercises = WORKOUTS[sched.type] || null;
+  const recovery = RECOVERY[sched.type] || null;
+  const isToday = activeDay === todayName;
+  const dateStr = new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+
+  let html = `
+  <div class="header">
+    <div class="logo-row">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-text">BRENDAN'S TRAINING OS</span>
+    </div>
+    <div class="date-str">${dateStr.toUpperCase()}</div>
+  </div>
+
+  <div class="tab-nav">
+    <button class="tab-btn" id="tab-workout" onclick="switchTab('workout')">WORKOUT</button>
+    <button class="tab-btn" id="tab-apt" onclick="switchTab('apt')">POSTURE FIX</button>
+  </div>
+
+  <div id="workout-content">
+  <div class="day-strip">
+    ${DAYS.map(d => {
+      const s = SCHEDULE[d];
+      const isActive = d === activeDay;
+      return `<button class="day-btn${isActive?' active':''}" onclick="switchDay('${d}')"
+        style="${isActive?`background:${s.color};border-color:${s.color};`:''}">
+        ${d.slice(0,3).toUpperCase()}
+      </button>`;
+    }).join('')}
+  </div>
+
+  <div class="day-label" style="color:${sched.color}">
+    ${sched.label}
+    ${isToday ? `<span class="today-badge">TODAY</span>` : ''}
+  </div>`;
+
+  if (exercises) {
+    const total = exercises.reduce((a,e)=>a+e.sets,0);
+    const done = checked.flat().filter(Boolean).length;
+    const pct = total>0?Math.round(done/total*100):0;
+    html += `
+    <div class="progress-wrap">
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill" style="width:${pct}%;background:${sched.color}"></div>
+      </div>
+      <div class="progress-label" id="progress-label">${done}/${total} sets — ${pct}%</div>
+    </div>`;
+  }
+
+  html += `<div class="timer-box" id="timer-box" style="display:none">
+    <div class="timer-label">REST TIMER</div>
+    <div class="timer-count">01:30</div>
+    <div class="timer-btns">
+      <button class="timer-btn gold" onclick="startTimer()">RESET</button>
+      <button class="timer-btn dim" onclick="resetTimer()">DISMISS</button>
+    </div>
+  </div>`;
+
+  if (exercises) {
+    html += `<div class="card-list">`;
+    exercises.forEach((ex, i) => {
+      const exDone = checked[i]?.every(Boolean);
+      const isBonus = ex.note.includes('★');
+      html += `
+      <div class="card${exDone?' done':''}${isBonus?' bonus':''}" data-ex="${i}" data-bonus="${isBonus?'1':'0'}"
+           style="${isBonus?`border-color:${sched.color};`:''}">
+        <div class="card-top">
+          <div>
+            <div class="ex-name">
+              ${isBonus?`<span class="bonus-star" style="color:${sched.color}">★</span>`:''}
+              ${ex.name}
+            </div>
+            <div class="ex-meta">
+              ${ex.sets} sets × ${ex.reps}
+              ${ex.note && !isBonus ? `<span class="ex-note"> · ${ex.note}</span>` : ''}
+              ${isBonus ? `<span class="ex-note"> · ${ex.note.replace('★ ','')}</span>` : ''}
+            </div>
+          </div>
+          <span class="checkmark" style="display:${exDone?'block':'none'}">✓</span>
+        </div>
+        <div class="dots-row">
+          ${(checked[i]||[]).map((v,j)=>`
+            <button class="dot${v?' checked':''}" data-ex="${i}" data-set="${j}"
+              onclick="toggleSet(${i},${j})">
+              ${v?'✓':j+1}
+            </button>`).join('')}
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+
+    const total2 = exercises.reduce((a,e)=>a+e.sets,0);
+    const done2 = checked.flat().filter(Boolean).length;
+    const pct2 = total2>0?Math.round(done2/total2*100):0;
+
+    if (pct2 < 100) {
+      html += `<button class="manual-timer-btn" onclick="startTimer()"
+        style="border-color:${sched.color};color:${sched.color}">
+        START REST TIMER
+      </button>`;
+    }
+    html += `<div id="complete-banner" class="complete-banner" style="display:${pct2===100?'block':'none'}">
+      🏆 WORKOUT COMPLETE — GET AFTER IT TOMORROW
+    </div>`;
+  }
+
+  if (recovery) {
+    html += `
+    <div class="recovery-box">
+      <div class="recovery-icon">${recovery.icon}</div>
+      <div class="recovery-title" style="color:${sched.color}">${recovery.title}</div>
+      ${recovery.lines.map(l=>`
+        <div class="recovery-line">
+          <span class="recovery-dash" style="color:${sched.color}">—</span>${l}
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (showInstall) {
+    html += `
+    <div class="install-hint" id="install-hint">
+      <button class="install-close" onclick="dismissInstall()">×</button>
+      <p>📲 <strong>Add to Home Screen:</strong> tap the Share button in Safari, then <strong>"Add to Home Screen"</strong> — this app will work offline like a native app.</p>
+    </div>`;
+  }
+
+  html += `</div><div id="apt-content" style="display:none"></div>`;
+
+  document.getElementById('app').innerHTML = html;
+  renderTimer();
+  // Re-attach tab state
+  document.getElementById('tab-workout').classList.add('active');
+  document.getElementById('workout-content').style.display = 'block';
+  document.getElementById('apt-content').style.display = 'none';
+}
+
+function dismissInstall() {
+  localStorage.setItem('installDismissed','1');
+  showInstall = false;
+  document.getElementById('install-hint').remove();
+}
+
+// Init
+checked = initChecked(activeDay);
+render();
+
+// Reset checks at midnight
+const msUntilMidnight = new Date().setHours(24,0,0,0) - Date.now();
+setTimeout(() => {
+  checked = initChecked(activeDay);
+  render();
+}, msUntilMidnight);
+</script>
+</body>
+</html>
